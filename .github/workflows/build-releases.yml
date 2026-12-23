@@ -2,6 +2,27 @@ name: Build Kvant Releases
 
 on:
   workflow_dispatch:
+    inputs:
+      ios_runner:
+        description: Runner macOS para o build iOS
+        required: false
+        type: choice
+        default: macos-14
+        options:
+          - macos-14
+          - macos-15
+          - macos-15-intel
+          - macos-latest
+      target:
+        description: Plataforma a compilar
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - ios
+          - android
+          - windows
   pull_request:
   push:
     branches: [main]
@@ -12,6 +33,7 @@ permissions:
 
 jobs:
   build-android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +74,7 @@ jobs:
           files: Kvant-Android.apk
 
   build-windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +107,8 @@ jobs:
             release/Kvant-Portable.exe
 
   build-ios:
-    runs-on: macos-latest
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'ios' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-14' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
