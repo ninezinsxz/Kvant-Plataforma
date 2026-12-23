@@ -38,6 +38,6 @@ export async function sendNativeNotification(title: string, body: string): Promi
     /* ignore native failures */
   }
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification(title, { body, icon: "/icons/icon-192.png" });
+    new Notification(title, { body, icon: "./icons/icon-192.png" });
   }
 }

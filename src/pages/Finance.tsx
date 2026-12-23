@@ -28,8 +28,7 @@ export default function Finance() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Caixa</p>
-        <h1 className="text-3xl font-semibold">Financeiro & Saques</h1>
+        <h1 className="text-3xl font-semibold">Financeiro</h1>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Card>

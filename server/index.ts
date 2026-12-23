@@ -13,7 +13,8 @@ import { dashboard, financeSnapshot, type Period } from "./dashboard.ts";
 import { approveSale, createSale, refundSale, serializeSale } from "./sales.ts";
 import { burstSales, engineState, generateAutomaticSale, startEngineLoop, updateEngine } from "./engine.ts";
 import { getEngine, getPixels, savePixels } from "./settings.ts";
-import { nowIso, slugify } from "./money.ts";
+import { netFromGross, nowIso, slugify } from "./money.ts";
+import { createHash, randomBytes } from "node:crypto";
 import { deliver, getWebhook, listWebhookLogs } from "./webhooks.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,64 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, name: "Kvant", sseClients: sseCount() });
 });
 
+function hashPassword(password: string): string {
+  return createHash("sha256").update(password).digest("hex");
+}
+
+function publicUser(user: typeof schema.users.$inferSelect) {
+  return { id: user.id, name: user.name, email: user.email, phone: user.phone ?? "", createdAt: user.createdAt };
+}
+
+app.post("/api/auth/register", (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  const phone = String(req.body?.phone || "").trim();
+  if (!name || !email || password.length < 6) {
+    return res.status(400).json({ error: "Informe nome, e-mail e senha com pelo menos 6 caracteres" });
+  }
+  const exists = db.select().from(schema.users).all().some((user) => user.email === email);
+  if (exists) return res.status(400).json({ error: "Este e-mail já está cadastrado" });
+  const user = {
+    id: uuid(),
+    name,
+    email,
+    phone,
+    passwordHash: hashPassword(password),
+    createdAt: nowIso(),
+  };
+  db.insert(schema.users).values(user).run();
+  const token = randomBytes(24).toString("hex");
+  db.insert(schema.sessions).values({ token, userId: user.id, createdAt: nowIso() }).run();
+  res.status(201).json({ token, user: publicUser(user) });
+});
+
+app.post("/api/auth/login", (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  const user = db.select().from(schema.users).all().find((item) => item.email === email);
+  if (!user || user.passwordHash !== hashPassword(password)) {
+    return res.status(401).json({ error: "E-mail ou senha inválidos" });
+  }
+  const token = randomBytes(24).toString("hex");
+  db.insert(schema.sessions).values({ token, userId: user.id, createdAt: nowIso() }).run();
+  res.json({ token, user: publicUser(user) });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const session = token ? db.select().from(schema.sessions).where(eq(schema.sessions.token, token)).get() : null;
+  const user = session ? db.select().from(schema.users).where(eq(schema.users.id, session.userId)).get() : null;
+  if (!user) return res.status(401).json({ error: "Sessão expirada" });
+  res.json({ user: publicUser(user) });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const token = String(req.headers.authorization || req.body?.token || "").replace(/^Bearer\s+/i, "");
+  if (token) db.delete(schema.sessions).where(eq(schema.sessions.token, token)).run();
+  res.json({ ok: true });
+});
+
 app.get("/api/events", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -55,6 +114,55 @@ app.get("/api/dashboard", (req, res) => {
   const period = (String(req.query.period || "7d") as Period) || "7d";
   const productId = req.query.productId ? String(req.query.productId) : undefined;
   res.json(dashboard(["today", "7d", "30d", "all"].includes(period) ? period : "7d", productId));
+});
+
+app.post("/api/dashboard/reset", (_req, res) => {
+  db.delete(schema.sales).run();
+  db.delete(schema.notifications).run();
+  db.delete(schema.customers).run();
+  db.delete(schema.withdrawals).run();
+  res.json({ ok: true });
+});
+
+app.get("/api/fake-products", (_req, res) => {
+  res.json(db.select().from(schema.fakeProducts).all());
+});
+
+app.post("/api/fake-products", (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const priceCents = Number(req.body?.priceCents || 0);
+  if (!name || priceCents <= 0) return res.status(400).json({ error: "Informe nome e valor do produto" });
+  const row = {
+    id: uuid(),
+    name,
+    description: String(req.body?.description || ""),
+    category: String(req.body?.category || "Infoproduto"),
+    priceCents,
+    netCents: req.body?.netCents != null ? Number(req.body.netCents) : netFromGross(priceCents).netCents,
+    createdAt: nowIso(),
+  };
+  db.insert(schema.fakeProducts).values(row).run();
+  res.status(201).json(row);
+});
+
+app.put("/api/fake-products/:id", (req, res) => {
+  const id = param(req.params.id);
+  const current = db.select().from(schema.fakeProducts).where(eq(schema.fakeProducts.id, id)).get();
+  if (!current) return res.status(404).json({ error: "Produto não encontrado" });
+  const next = {
+    name: req.body?.name != null ? String(req.body.name) : current.name,
+    description: req.body?.description != null ? String(req.body.description) : current.description,
+    category: req.body?.category != null ? String(req.body.category) : current.category,
+    priceCents: req.body?.priceCents != null ? Number(req.body.priceCents) : current.priceCents,
+    netCents: req.body?.netCents != null ? Number(req.body.netCents) : current.netCents,
+  };
+  db.update(schema.fakeProducts).set(next).where(eq(schema.fakeProducts.id, id)).run();
+  res.json({ ...current, ...next });
+});
+
+app.delete("/api/fake-products/:id", (req, res) => {
+  db.delete(schema.fakeProducts).where(eq(schema.fakeProducts.id, param(req.params.id))).run();
+  res.json({ ok: true });
 });
 
 app.get("/api/products", (_req, res) => {
@@ -391,12 +499,18 @@ app.post("/api/engine/fire", asyncHandler(async (req, res) => {
     productId: req.body?.productId,
     customGrossCents: req.body?.customGrossCents ? Number(req.body.customGrossCents) : undefined,
     forceApproved: Boolean(req.body?.forceApproved),
+    method: req.body?.method === "card" || req.body?.method === "boleto" || req.body?.method === "pix" ? req.body.method : undefined,
   });
   res.json(sale);
 }));
 
 app.post("/api/engine/burst", asyncHandler(async (req, res) => {
-  const sales = await burstSales(Number(req.body?.count || 5), req.body?.productId, req.body?.customGrossCents);
+  const sales = await burstSales(
+    Number(req.body?.count || 5),
+    req.body?.productId,
+    req.body?.customGrossCents,
+    req.body?.method === "card" || req.body?.method === "boleto" || req.body?.method === "pix" ? req.body.method : undefined,
+  );
   res.json(sales);
 }));
 

@@ -8,10 +8,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, eventsUrl, getApiBase } from "../lib/api";
+import { api, eventsUrl, getApiBase, resolveBackend, usingLocalBackend } from "../lib/api";
+import { onLocalEvent } from "../lib/events";
+import { bootNativeShell } from "../lib/native-boot";
 import { playSaleSound, unlockAudio } from "../lib/sound";
 import { requestNativePermission, sendNativeNotification } from "../lib/notify";
-import type { NotificationItem, Sale } from "../types";
+import { currentUser, logoutAccount, readSession } from "../lib/session";
+import type { NotificationItem, Sale, UserAccount } from "../types";
 
 type Toast = { id: string; title: string; body: string; tone: "ok" | "pix" };
 
@@ -26,6 +29,12 @@ type Store = {
   refreshNotifications: () => Promise<void>;
   markRead: () => Promise<void>;
   apiBase: string;
+  user: UserAccount | null;
+  setUser: (user: UserAccount | null) => void;
+  logout: () => Promise<void>;
+  hideValues: boolean;
+  setHideValues: (value: boolean) => void;
+  ready: boolean;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -37,6 +46,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [user, setUser] = useState<UserAccount | null>(() => readSession()?.user ?? currentUser());
+  const [hideValues, setHideValuesState] = useState(() => localStorage.getItem("kvant_hide_values") === "1");
+  const [ready, setReady] = useState(false);
   const soundRef = useRef(soundOn);
   soundRef.current = soundOn;
 
@@ -44,6 +56,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSoundOnState(value);
     localStorage.setItem("kvant_sound", value ? "1" : "0");
     if (value) void unlockAudio();
+  };
+
+  const setHideValues = (value: boolean) => {
+    setHideValuesState(value);
+    localStorage.setItem("kvant_hide_values", value ? "1" : "0");
   };
 
   const refreshNotifications = useCallback(async () => {
@@ -67,12 +84,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4200);
   }, []);
 
-  useEffect(() => {
-    void refreshNotifications();
-    void requestNativePermission();
-  }, [refreshNotifications, tick]);
+  const handleNote = useCallback(
+    (note: NotificationItem) => {
+      const tone = note.type === "pix.generated" ? "pix" : "ok";
+      pushToast(note.title, note.body, tone);
+      if (soundRef.current) playSaleSound(tone === "pix" ? "pix" : "approved");
+      void sendNativeNotification(note.title, note.body);
+    },
+    [pushToast],
+  );
 
   useEffect(() => {
+    void bootNativeShell();
+    void resolveBackend().then(() => {
+      setReady(true);
+      setConnected(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void refreshNotifications();
+    void requestNativePermission();
+  }, [refreshNotifications, tick, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (usingLocalBackend()) {
+      setConnected(true);
+      return onLocalEvent((event, data) => {
+        setTick((n) => n + 1);
+        if (event === "notification") handleNote(data as NotificationItem);
+      });
+    }
+
     let source: EventSource | null = null;
     let closed = false;
     let retry: number | undefined;
@@ -92,11 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       source.addEventListener("notification", (event) => {
         bump();
         try {
-          const note = JSON.parse((event as MessageEvent).data) as NotificationItem;
-          const tone = note.type === "pix.generated" ? "pix" : "ok";
-          pushToast(note.title, note.body, tone);
-          if (soundRef.current) playSaleSound(tone === "pix" ? "pix" : "approved");
-          void sendNativeNotification(note.title, note.body);
+          handleNote(JSON.parse((event as MessageEvent).data) as NotificationItem);
         } catch {
           /* ignore */
         }
@@ -109,7 +150,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       source?.close();
       if (retry) window.clearTimeout(retry);
     };
-  }, [pushToast]);
+  }, [handleNote, ready]);
+
+  const logout = useCallback(async () => {
+    await logoutAccount();
+    setUser(null);
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -123,20 +169,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshNotifications,
       markRead,
       apiBase: getApiBase(),
+      user,
+      setUser,
+      logout,
+      hideValues,
+      setHideValues,
+      ready,
     }),
-    [tick, connected, soundOn, unread, notifications, toasts, refreshNotifications, markRead],
+    [tick, connected, soundOn, unread, notifications, toasts, refreshNotifications, markRead, user, logout, hideValues, ready],
   );
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed right-4 top-4 z-[80] flex w-[min(92vw,360px)] flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 z-[80] flex w-[min(92vw,360px)] flex-col gap-2 safe-toast">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             className="toast-enter pointer-events-auto glass flex items-start gap-3 rounded-2xl p-3"
           >
-            <img src="/logo.svg" alt="Kvant" className="h-10 w-10 rounded-xl" />
+            <img src="./logo.svg" alt="Kvant" className="h-10 w-10 rounded-xl" />
             <div>
               <p className="text-sm font-semibold">{toast.title}</p>
               <p className="text-xs text-[var(--muted)]">{toast.body}</p>

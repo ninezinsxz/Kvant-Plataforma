@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { money } from "../lib/format";
 import type { Coupon, Product, Sale } from "../types";
 import { Button, Input, Label, Select } from "../components/ui";
+import { assetUrl } from "../lib/runtime";
 
 type CheckoutData = {
   product: Product;
@@ -84,7 +85,7 @@ export default function Checkout() {
         <section className="glass overflow-hidden rounded-[28px]">
           <div className="h-40" style={{ background: `linear-gradient(135deg, ${color}, #071018)` }} />
           <div className="p-6">
-            <img src="/logo.svg" alt="Kvant" className="mb-4 h-10 w-10" />
+            <img src={assetUrl("logo.svg")} alt="Kvant" className="mb-4 h-10 w-10" />
             <p className="text-xs uppercase tracking-[0.2em] text-zinc-400">{data.product.category}</p>
             <h1 className="mt-1 text-3xl font-semibold">{data.product.name}</h1>
             <p className="mt-3 text-sm leading-6 text-zinc-400">{data.product.description}</p>
