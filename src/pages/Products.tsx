@@ -56,8 +56,7 @@ export default function Products() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Catálogo</p>
-        <h1 className="text-3xl font-semibold">Produtos & Checkouts</h1>
+        <h1 className="text-3xl font-semibold">Produtos</h1>
       </div>
 
       <Card className="grid gap-3 md:grid-cols-2">
@@ -119,7 +118,10 @@ export default function Products() {
 
       <div className="grid gap-3 lg:grid-cols-2">
         {products.map((product) => {
-          const link = `${window.location.origin}/checkout/${product.slug}`;
+          const hash = window.location.hash.startsWith("#") || window.Capacitor?.isNativePlatform?.();
+          const link = hash
+            ? `${window.location.origin}${window.location.pathname}#/checkout/${product.slug}`
+            : `${window.location.origin}/checkout/${product.slug}`;
           return (
             <Card key={product.id}>
               <div className="mb-3 h-24 rounded-2xl" style={{ background: `linear-gradient(135deg, ${product.checkoutColor}, #0b1220)` }} />

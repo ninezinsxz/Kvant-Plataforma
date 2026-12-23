@@ -37,7 +37,6 @@ export default function Sales() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Operação</p>
         <h1 className="text-3xl font-semibold">Vendas</h1>
       </div>
       <Card className="grid gap-2 md:grid-cols-5">

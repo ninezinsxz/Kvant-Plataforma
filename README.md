@@ -1,17 +1,17 @@
 # Kvant
 
-Plataforma completa de vendas de produtos digitais e infoprodutos, em português do Brasil e com valores em Real (`R$`). O painel funciona na Web, no Android (`.apk`), no iOS (`.ipa`) e no Windows (`.exe`).
+Plataforma de vendas de produtos digitais e infoprodutos, em português do Brasil e com valores em Real (`R$`). O painel funciona na Web, no Android (`.apk`), no iOS (`.ipa`) e no Windows (`.exe`).
 
 ## Arquitetura
 
-- **Frontend:** React + Vite + Tailwind, layout com sidebar no desktop e barra inferior no mobile.
-- **Backend:** Node.js + Express + SQLite (Drizzle ORM), com seed automático na primeira execução.
-- **Tempo real:** Server-Sent Events (`/api/events`) com reconexão automática. Qualquer venda do checkout ou do motor automático atualiza dashboard, saldo, feed, clientes e notificações.
-- **Motor automático:** gera vendas no servidor, grava no banco e dispara notificações ricas.
-- **Android / iOS:** Capacitor, com `@capacitor/local-notifications`.
-- **Windows:** Electron + `electron-builder`, iniciando o servidor local ou conectando a um servidor remoto.
+- **Frontend:** React + Vite + Tailwind, visual mobile-first com sidebar no desktop e barra inferior no celular.
+- **Backend web/Electron:** Node.js + Express + SQLite (Drizzle ORM). A dashboard começa zerada.
+- **Apps Android e iOS:** funcionam 100% no aparelho, com persistência local. Não dependem de servidor externo.
+- **Sincronização opcional:** em Ajustes é possível informar a URL de um servidor Kvant remoto.
+- **Tempo real:** no servidor, Server-Sent Events (`/api/events`). No app standalone, o estado local atualiza dashboard, saldo, vendas e notificações na hora.
+- **Notificações nativas:** `@capacitor/local-notifications` no iOS/Android, além do banner dentro do app.
 
-O banco SQLite fica em `data/kvant.db` no modo web/local e na pasta de dados do usuário no `.exe`.
+O banco SQLite fica em `data/kvant.db` no modo web/local e na pasta de dados do usuário no `.exe`. No `.apk` e no `.ipa`, os dados ficam no armazenamento local do aplicativo.
 
 ## Como rodar localmente
 
@@ -33,20 +33,15 @@ npm run build
 npm start
 ```
 
-Abra [http://127.0.0.1:8787](http://127.0.0.1:8787). O dashboard já inicia com 4 produtos e vendas recentes.
+Abra [http://127.0.0.1:8787](http://127.0.0.1:8787). Crie uma conta, entre no painel e a dashboard inicia em R$ 0,00.
 
 ### Checkout público
 
-Cada produto gera um link em `/checkout/[slug]`, por exemplo:
+Cada produto gera um link em `/checkout/[slug]`. No checkout é possível aplicar cupom, incluir order bump, pagar com Pix (com simulação de aprovação), cartão em até 12x ou boleto.
 
-- `/checkout/metodo-kvant-trafego`
-- `/checkout/copy-alta-conversao`
+### Apps nativos
 
-No checkout é possível aplicar o cupom `KVANT10`, incluir order bump, pagar com Pix (com simulação de aprovação), cartão em até 12x ou boleto.
-
-### Apps nativos e servidor remoto
-
-Em **Configurações**, informe a URL da API/Servidor. Os apps `.apk`, `.ipa` e `.exe` usam esse endereço para sincronizar com um servidor Kvant remoto. Sem URL, a Web e o `.exe` usam o servidor local.
+Os apps `.apk` e `.ipa` abrem offline. Crie a conta no próprio aparelho. A dashboard começa zerada e só muda quando uma venda é gerada ou um checkout é concluído.
 
 ## Como baixar APK, IPA e EXE
 
@@ -81,9 +76,10 @@ Push na `main` gera artifacts baixáveis. Tags `v*` criam o Release com os arqui
 
 ## Módulos
 
-- Dashboard em tempo real com KPIs, gráfico, metas e feed
-- Auto-Vendas & Notificações (motor, rajada, toasts, som e central)
+- Splash animado, apresentação da plataforma, criar conta e login
+- Dashboard zerada com saldo, gráfico, metas e vendas recentes
 - Produtos, cupons, order bump e links de checkout
 - Checkout Pix / Cartão / Boleto e página de obrigado com upsell
 - Vendas, clientes, financeiro com saque Pix
-- Webhooks, pixels e configurações de servidor
+- Webhooks, pixels e ajustes de servidor remoto
+- Painel interno para produtos de notificação, disparos e zerar dashboard

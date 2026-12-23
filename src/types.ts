@@ -16,6 +16,16 @@ export type Product = {
   coupons?: Coupon[];
 };
 
+export type FakeProduct = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  priceCents: number;
+  netCents: number;
+  createdAt: string;
+};
+
 export type Coupon = {
   id: string;
   productId: string | null;
@@ -92,4 +102,17 @@ export type DashboardData = {
   series: { label: string; valueCents: number }[];
   goal: { currentCents: number; nextTargetCents: number; targets: number[] };
   recentSales: Sale[];
+};
+
+export type UserAccount = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  createdAt: string;
+};
+
+export type AuthSession = {
+  token: string;
+  user: UserAccount;
 };

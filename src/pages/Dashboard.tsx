@@ -1,154 +1,227 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
-import { dateTime, methodLabel, money, originLabel, statusLabel } from "../lib/format";
+import { dateTime, methodLabel, money, statusLabel } from "../lib/format";
 import { useApp } from "../context/store";
-import type { DashboardData, Product } from "../types";
-import { Badge, Card, Select, statusTone } from "../components/ui";
+import type { DashboardData } from "../types";
+import { Badge, Card, statusTone } from "../components/ui";
+import { IconEye, IconEyeOff, MethodIcon } from "../components/Icons";
 
 const PERIODS = [
   { id: "today", label: "Hoje" },
-  { id: "7d", label: "7 dias" },
-  { id: "30d", label: "30 dias" },
-  { id: "all", label: "Tudo" },
+  { id: "7d", label: "7D" },
+  { id: "30d", label: "30D" },
+  { id: "all", label: "Total" },
 ] as const;
 
-export default function Dashboard() {
-  const { tick } = useApp();
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]["id"]>("7d");
-  const [productId, setProductId] = useState("");
-  const [products, setProducts] = useState<Product[]>([]);
-  const [data, setData] = useState<DashboardData | null>(null);
+function AreaChart({ series }: { series: { label: string; valueCents: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
+  const width = 640;
+  const height = 220;
+  const max = Math.max(1, ...series.map((s) => s.valueCents));
+  const points = series.map((point, index) => {
+    const x = series.length <= 1 ? width / 2 : (index / (series.length - 1)) * width;
+    const y = height - 18 - (point.valueCents / max) * (height - 36);
+    return { ...point, x, y };
+  });
+  const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const area = `${line} L${width},${height} L0,${height} Z`;
 
-  useEffect(() => {
-    void api<Product[]>("/api/products").then(setProducts).catch(() => undefined);
-  }, []);
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full">
+        <defs>
+          <linearGradient id="kvantArea" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#34d399" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill="url(#kvantArea)" />
+        <path d={line} fill="none" stroke="#6ee7b7" strokeWidth="3" strokeLinejoin="round" />
+        {points.map((point, index) => (
+          <circle
+            key={point.label + index}
+            cx={point.x}
+            cy={point.y}
+            r={hover === index ? 5 : 0}
+            fill="#ecfeff"
+            onMouseEnter={() => setHover(index)}
+            onMouseLeave={() => setHover(null)}
+          />
+        ))}
+        {points.map((point, index) => (
+          <rect
+            key={`hit-${index}`}
+            x={point.x - width / series.length / 2}
+            y={0}
+            width={width / Math.max(series.length, 1)}
+            height={height}
+            fill="transparent"
+            onMouseEnter={() => setHover(index)}
+            onMouseLeave={() => setHover(null)}
+            onTouchStart={() => setHover(index)}
+          />
+        ))}
+      </svg>
+      {hover != null && points[hover] && (
+        <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-xl bg-black/80 px-3 py-1 text-xs">
+          {points[hover].label} · {money(points[hover].valueCents)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { tick, user, hideValues, setHideValues } = useApp();
+  const navigate = useNavigate();
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]["id"]>("today");
+  const [data, setData] = useState<DashboardData | null>(null);
 
   useEffect(() => {
     const query = new URLSearchParams({ period });
-    if (productId) query.set("productId", productId);
-    void api<DashboardData>(`/api/dashboard?${query}`).then(setData).catch(() => undefined);
-  }, [period, productId, tick]);
+    void api<DashboardData>(`/api/dashboard?${query}`)
+      .then(setData)
+      .catch(() =>
+        setData({
+          kpis: {
+            revenueTodayCents: 0,
+            revenuePeriodCents: 0,
+            availableCents: 0,
+            pendingCents: 0,
+            approvedCount: 0,
+            pendingPix: 0,
+            conversionRate: 0,
+            avgTicketCents: 0,
+          },
+          series: [],
+          goal: { currentCents: 0, nextTargetCents: 1_000_000, targets: [1_000_000, 10_000_000, 50_000_000, 100_000_000] },
+          recentSales: [],
+        }),
+      );
+  }, [period, tick]);
 
-  const max = useMemo(() => Math.max(1, ...(data?.series.map((s) => s.valueCents) ?? [1])), [data]);
   const goalPct = data ? Math.min(100, (data.goal.currentCents / data.goal.nextTargetCents) * 100) : 0;
+  const shown = (cents: number) => (hideValues ? "R$ •••••" : money(cents));
+  const firstName = user?.name.split(" ")[0] || "você";
+
+  const metrics = useMemo(
+    () =>
+      data
+        ? [
+            ["Vendas aprovadas", String(data.kpis.approvedCount)],
+            ["Conversão Pix", `${data.kpis.conversionRate}%`],
+            ["Ticket médio", shown(data.kpis.avgTicketCents)],
+            ["Faturamento", shown(data.kpis.revenuePeriodCents)],
+          ]
+        : [],
+    [data, hideValues],
+  );
 
   if (!data) return <p className="text-zinc-400">Carregando dashboard...</p>;
 
-  const kpis = [
-    ["Faturamento hoje", money(data.kpis.revenueTodayCents)],
-    ["Faturamento no período", money(data.kpis.revenuePeriodCents)],
-    ["Saldo disponível", money(data.kpis.availableCents)],
-    ["Saldo pendente", money(data.kpis.pendingCents)],
-    ["Vendas aprovadas", String(data.kpis.approvedCount)],
-    ["Pix pendentes", String(data.kpis.pendingPix)],
-    ["Taxa de conversão", `${data.kpis.conversionRate}%`],
-    ["Ticket médio", money(data.kpis.avgTicketCents)],
-  ];
-
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Operação ao vivo</p>
-          <h1 className="text-3xl font-semibold">Dashboard</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PERIODS.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setPeriod(item.id)}
-              className={`rounded-full px-3 py-1.5 text-sm ${period === item.id ? "bg-emerald-400 text-zinc-950" : "bg-white/5 text-zinc-300"}`}
-            >
-              {item.label}
-            </button>
-          ))}
-          <Select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-48">
-            <option value="">Todos os produtos</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+      <div>
+        <p className="text-sm text-zinc-400">Olá, {firstName}</p>
+        <h1 className="text-2xl font-semibold lg:text-3xl">Seu painel</h1>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map(([label, value]) => (
+      <section className="balance-card">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-[0.18em] text-emerald-100/80">Saldo disponível</p>
+            <p className="mt-2 text-4xl font-semibold tracking-tight">{shown(data.kpis.availableCents)}</p>
+          </div>
+          <button
+            className="grid h-10 w-10 place-items-center rounded-2xl bg-black/20 text-white"
+            onClick={() => setHideValues(!hideValues)}
+            aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"}
+          >
+            {hideValues ? <IconEyeOff /> : <IconEye />}
+          </button>
+        </div>
+        <div className="mt-5 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs text-emerald-50/70">Saldo pendente</p>
+            <p className="text-lg font-semibold">{shown(data.kpis.pendingCents)}</p>
+          </div>
+          <button
+            onClick={() => navigate("/financeiro")}
+            className="rounded-2xl bg-white px-4 py-2 text-sm font-semibold text-emerald-950"
+          >
+            Saque
+          </button>
+        </div>
+      </section>
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {PERIODS.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setPeriod(item.id)}
+            className={`rounded-full px-4 py-1.5 text-sm ${period === item.id ? "bg-emerald-400 text-zinc-950" : "bg-white/5 text-zinc-300"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Faturamento</h2>
+          <span className="text-xs text-zinc-500">{period === "today" ? "Por hora" : "Por dia"}</span>
+        </div>
+        <AreaChart series={data.series.length ? data.series : [{ label: "—", valueCents: 0 }]} />
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {metrics.map(([label, value]) => (
           <Card key={label} className="p-4">
             <p className="text-xs text-zinc-400">{label}</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+            <p className="mt-2 text-xl font-semibold tracking-tight">{value}</p>
           </Card>
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-semibold">Faturamento</h2>
-            <span className="text-xs text-zinc-500">{period === "today" ? "Por hora" : "Por dia"}</span>
-          </div>
-          <div className="flex h-56 items-end gap-1">
-            {data.series.map((point, index) => (
-              <div
-                key={point.label + index}
-                className="group relative flex h-full flex-1 flex-col items-center justify-end"
-                onMouseEnter={() => setHover(index)}
-                onMouseLeave={() => setHover(null)}
-              >
-                <div
-                  className="w-full rounded-t-md bg-gradient-to-t from-emerald-500 to-cyan-300 transition"
-                  style={{ height: `${Math.max(8, (point.valueCents / max) * 208)}px` }}
-                />
-                {hover === index && (
-                  <div className="absolute -top-8 z-10 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[10px]">
-                    {point.label} · {money(point.valueCents)}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <h2 className="font-semibold">Metas e placas</h2>
-          <p className="mt-1 text-sm text-zinc-400">Próxima placa: {money(data.goal.nextTargetCents)}</p>
-          <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/5">
-            <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300" style={{ width: `${goalPct}%` }} />
-          </div>
-          <p className="mt-2 text-sm">
-            {money(data.goal.currentCents)} · {goalPct.toFixed(1)}%
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {data.goal.targets.map((target) => (
-              <div
-                key={target}
-                className={`rounded-2xl border px-3 py-2 text-sm ${
-                  data.goal.currentCents >= target ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-zinc-400"
-                }`}
-              >
-                {money(target)}
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
+      <Card>
+        <h2 className="font-semibold">Meta de faturamento</h2>
+        <p className="mt-1 text-sm text-zinc-400">Próxima placa: {shown(data.goal.nextTargetCents)}</p>
+        <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/5">
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300" style={{ width: `${goalPct}%` }} />
+        </div>
+        <p className="mt-2 text-sm">
+          {shown(data.goal.currentCents)} · {goalPct.toFixed(1)}%
+        </p>
+      </Card>
 
       <Card>
-        <h2 className="mb-4 font-semibold">Feed ao vivo</h2>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold">Vendas recentes</h2>
+          <button className="text-xs text-emerald-300" onClick={() => navigate("/vendas")}>
+            Ver todas
+          </button>
+        </div>
         <div className="space-y-2">
+          {data.recentSales.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-500">
+              Nenhuma venda ainda. Quando uma venda for aprovada, ela aparece aqui ao vivo.
+            </div>
+          )}
           {data.recentSales.map((sale) => (
-            <div key={sale.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/5 px-3 py-3">
-              <div>
-                <p className="font-medium">{sale.customerName}</p>
+            <div key={sale.id} className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-3">
+              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-400/10 text-emerald-300">
+                <MethodIcon method={sale.method} className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{sale.productName}</p>
                 <p className="text-xs text-zinc-400">
-                  {sale.productName} · {methodLabel(sale.method)} · {originLabel(sale.origin)} · {dateTime(sale.createdAt)}
+                  {methodLabel(sale.method)} · {dateTime(sale.createdAt)}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="font-semibold">{shown(sale.netCents)}</p>
                 <Badge tone={statusTone(sale.status)}>{statusLabel(sale.status)}</Badge>
-                <span className="font-semibold">{money(sale.netCents)}</span>
               </div>
             </div>
           ))}

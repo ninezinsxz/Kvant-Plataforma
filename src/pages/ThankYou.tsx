@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { money } from "../lib/format";
 import type { Sale } from "../types";
 import { Button } from "../components/ui";
+import { assetUrl } from "../lib/runtime";
 
 export default function ThankYou() {
   const { id } = useParams();
@@ -19,7 +20,7 @@ export default function ThankYou() {
   return (
     <div className="grid min-h-screen place-items-center px-4">
       <div className="glass w-full max-w-lg rounded-[28px] p-8 text-center">
-        <img src="/logo.svg" alt="Kvant" className="mx-auto h-14 w-14" />
+        <img src={assetUrl("logo.svg")} alt="Kvant" className="mx-auto h-14 w-14" />
         <p className="mt-4 text-xs uppercase tracking-[0.2em] text-emerald-300">Pagamento confirmado</p>
         <h1 className="mt-2 text-3xl font-semibold">Obrigado, {sale.customerName.split(" ")[0]}!</h1>
         <p className="mt-3 text-sm text-zinc-400">

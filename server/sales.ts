@@ -32,10 +32,11 @@ export function randomBuyer() {
 
 export function serializeSale(sale: typeof schema.sales.$inferSelect) {
   const product = db.select().from(schema.products).where(eq(schema.products.id, sale.productId)).get();
+  const fake = db.select().from(schema.fakeProducts).where(eq(schema.fakeProducts.id, sale.productId)).get();
   const customer = db.select().from(schema.customers).where(eq(schema.customers.id, sale.customerId)).get();
   return {
     ...sale,
-    productName: product?.name ?? "Produto",
+    productName: product?.name ?? fake?.name ?? "Produto",
     productSlug: product?.slug ?? "",
     checkoutColor: product?.checkoutColor ?? "#34d399",
     customerName: customer?.name ?? "Cliente",
@@ -98,6 +99,7 @@ export async function createSale(input: {
   origin: SaleOrigin;
   status: SaleStatus;
   grossCents: number;
+  netCents?: number | null;
   bumpCents?: number;
   couponCode?: string | null;
   installments?: number;
@@ -105,9 +107,12 @@ export async function createSale(input: {
   silent?: boolean;
 }) {
   const product = db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
-  if (!product) throw new Error("Produto não encontrado");
+  const fake = db.select().from(schema.fakeProducts).where(eq(schema.fakeProducts.id, input.productId)).get();
+  if (!product && !fake) throw new Error("Produto não encontrado");
 
-  const { feeCents, netCents } = netFromGross(input.grossCents);
+  const computed = netFromGross(input.grossCents);
+  const netCents = input.netCents != null ? Math.max(0, Math.min(input.grossCents, input.netCents)) : fake?.netCents ?? computed.netCents;
+  const feeCents = Math.max(0, input.grossCents - netCents);
   const customerId = upsertCustomer(input.customer);
   const id = uuid();
   const createdAt = input.createdAt ?? nowIso();
@@ -118,7 +123,7 @@ export async function createSale(input: {
   db.insert(schema.sales)
     .values({
       id,
-      productId: product.id,
+      productId: product?.id ?? fake!.id,
       customerId,
       status: input.status,
       method: input.method,

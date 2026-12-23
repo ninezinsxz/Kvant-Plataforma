@@ -1,6 +1,7 @@
 import { dateTime } from "../lib/format";
 import { useApp } from "../context/store";
 import { Button, Card } from "../components/ui";
+import { assetUrl } from "../lib/runtime";
 
 export default function Notifications() {
   const { notifications, markRead } = useApp();
@@ -19,7 +20,7 @@ export default function Notifications() {
         {notifications.map((item) => (
           <Card key={item.id} className={item.read ? "opacity-70" : ""}>
             <div className="flex items-start gap-3">
-              <img src="/logo.svg" alt="" className="h-10 w-10" />
+              <img src={assetUrl("logo.svg")} alt="" className="h-10 w-10" />
               <div>
                 <p className="font-semibold">{item.title}</p>
                 <p className="text-sm text-zinc-400">{item.body}</p>
