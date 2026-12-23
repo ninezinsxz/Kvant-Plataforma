@@ -2,6 +2,7 @@ name: Build Kvant Releases
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
     tags: ["v*"]
@@ -65,7 +66,7 @@ jobs:
           npm run icons
           npm run build
       - name: Empacotar Electron
-        run: npx electron-builder --win nsis portable --x64
+        run: npx electron-builder --win nsis portable --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
@@ -102,11 +103,23 @@ jobs:
           npx cap sync ios
       - name: Compilar app iOS sem assinatura
         run: |
+          set -euo pipefail
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcpretty || xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          if [ -d App.xcworkspace ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          else
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          fi
       - name: Empacotar IPA
         run: |
+          set -euo pipefail
           APP_PATH=$(find ios/App/build -name "App.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "App.app não foi gerado"
+            find ios -name "*.app" -type d || true
+            exit 1
+          fi
+          rm -rf Payload
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Kvant.app
           zip -r Kvant-iOS.ipa Payload
