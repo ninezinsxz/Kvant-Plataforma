@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "icons": "node scripts/generate-icons.mjs",
     "electron": "npm run build && electron .",
-    "electron:pack": "npm run build && electron-builder --win nsis portable --x64",
+    "electron:pack": "npm run build && electron-builder --win nsis portable --x64 --publish never",
     "cap:sync": "npm run build:web && npx cap sync",
     "preview": "npm run build && npm start"
   },

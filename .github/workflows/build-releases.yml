@@ -2,6 +2,8 @@ name: Build Kvant Releases
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     tags: ["v*"]
@@ -44,6 +46,7 @@ jobs:
         with:
           name: Kvant-Android
           path: Kvant-Android.apk
+          if-no-files-found: error
       - name: Anexar ao Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -65,7 +68,7 @@ jobs:
           npm run icons
           npm run build
       - name: Empacotar Electron
-        run: npx electron-builder --win nsis portable --x64
+        run: npx electron-builder --win nsis portable --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
@@ -74,6 +77,7 @@ jobs:
           path: |
             release/Kvant-Setup.exe
             release/Kvant-Portable.exe
+          if-no-files-found: error
       - name: Anexar ao Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -84,6 +88,7 @@ jobs:
 
   build-ios:
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,22 +103,108 @@ jobs:
           npm run build:web
       - name: Preparar Capacitor iOS
         run: |
+          set -euo pipefail
           if [ ! -d ios ]; then npx cap add ios; fi
           npx cap sync ios
+          echo "Conteúdo de ios/App:"
+          ls -la ios/App
+          if [ -f ios/App/CapApp-SPM/Package.swift ]; then
+            echo "Capacitor iOS usa Swift Package Manager (CapApp-SPM)."
+            cat ios/App/CapApp-SPM/Package.swift
+          elif [ -f ios/App/Podfile ]; then
+            echo "Capacitor iOS usa CocoaPods."
+          else
+            echo "Projeto iOS sem CapApp-SPM/Package.swift e sem Podfile."
+            exit 1
+          fi
+          if [ ! -d ios/App/App.xcworkspace ] && [ ! -d ios/App/App.xcodeproj ]; then
+            echo "Nem App.xcworkspace nem App.xcodeproj foram gerados em ios/App."
+            exit 1
+          fi
       - name: Compilar app iOS sem assinatura
         run: |
+          set -euo pipefail
+          xcodebuild -version
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcpretty || xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+          if [ -d App.xcworkspace ]; then
+            echo "Compilando com App.xcworkspace (CocoaPods)."
+            if [ -f Podfile ]; then
+              pod install
+            fi
+            XCODE_CONTAINER=(-workspace App.xcworkspace)
+          elif [ -d App.xcodeproj ]; then
+            echo "Compilando com App.xcodeproj (Swift Package Manager)."
+            XCODE_CONTAINER=(-project App.xcodeproj)
+          else
+            echo "Nem App.xcworkspace nem App.xcodeproj existem em ios/App."
+            ls -la
+            exit 1
+          fi
+
+          DESTINATION='generic/platform=iOS'
+          SIGN_FLAGS=(
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=
+          )
+
+          echo "Resolvendo pacotes SPM do Capacitor..."
+          xcodebuild -resolvePackageDependencies \
+            "${XCODE_CONTAINER[@]}" \
+            -scheme App \
+            -destination "$DESTINATION"
+
+          xcodebuild \
+            "${XCODE_CONTAINER[@]}" \
+            -scheme App \
+            -configuration Release \
+            -destination "$DESTINATION" \
+            -derivedDataPath build \
+            "${SIGN_FLAGS[@]}" \
+            build
       - name: Empacotar IPA
         run: |
-          APP_PATH=$(find ios/App/build -name "App.app" -type d | head -n 1)
+          set -euo pipefail
+          if [ ! -d ios/App/build ]; then
+            echo "ios/App/build não existe; a compilação iOS não gerou o app."
+            exit 1
+          fi
+
+          APP_PATH=""
+          while IFS= read -r candidate; do
+            if [ -n "${candidate}" ]; then
+              APP_PATH="${candidate}"
+              break
+            fi
+          done < <(find ios/App/build -name "App.app" -type d -path "*Release-iphoneos*")
+          if [ -z "${APP_PATH}" ]; then
+            while IFS= read -r candidate; do
+              if [ -n "${candidate}" ]; then
+                APP_PATH="${candidate}"
+                break
+              fi
+            done < <(find ios/App/build -name "App.app" -type d)
+          fi
+
+          if [ -z "${APP_PATH}" ] || [ ! -d "${APP_PATH}" ]; then
+            echo "App.app não encontrado em ios/App/build."
+            find ios/App/build -maxdepth 6 -print || true
+            exit 1
+          fi
+
+          echo "Empacotando ${APP_PATH}"
+          rm -rf Payload Kvant-iOS.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/Kvant.app
+          cp -R "${APP_PATH}" Payload/Kvant.app
           zip -r Kvant-iOS.ipa Payload
+          test -f Kvant-iOS.ipa
+          ls -lh Kvant-iOS.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Kvant-iOS
           path: Kvant-iOS.ipa
+          if-no-files-found: error
       - name: Anexar ao Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
