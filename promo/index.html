@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kvant — filme promocional</title>
+    <link rel="stylesheet" href="./film.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="fx" width="1920" height="1080"></canvas>
+      <div class="vignette"></div>
+      <div class="grain"></div>
+      <div class="letterbox top"></div>
+      <div class="letterbox bottom"></div>
+
+      <section class="scene" data-scene="logo">
+        <div class="logo-wrap">
+          <div class="logo-stack">
+            <div class="logo-glow"></div>
+            <div class="logo-ring"></div>
+            <img class="logo-mark" src="./logo.svg" alt="Kvant" />
+          </div>
+          <p class="logo-word">KVANT</p>
+          <p class="logo-tag">Checkout, Pix e gestão em um só lugar</p>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="promise">
+        <p class="kicker">Plataforma Kvant</p>
+        <h1 class="hero-title">
+          <span class="line">Venda infoprodutos</span>
+          <span class="line accent">com cara de fintech.</span>
+        </h1>
+        <p class="hero-sub">Checkout de alta conversão, Pix instantâneo, gestão completa e saques rápidos em um painel moderno.</p>
+        <div class="promise-pills">
+          <span>Checkout</span>
+          <span>Pix</span>
+          <span>Painel</span>
+          <span>Saque</span>
+        </div>
+        <div class="promise-cards">
+          <article>
+            <small>01</small>
+            <b>Checkout</b>
+            <p>Cupom, order bump e página pensada para o celular.</p>
+          </article>
+          <article>
+            <small>02</small>
+            <b>Pix na hora</b>
+            <p>QR Code, copia e cola e status claro para o comprador.</p>
+          </article>
+          <article>
+            <small>03</small>
+            <b>Painel ao vivo</b>
+            <p>Saldo, gráfico, metas e cada venda aprovada.</p>
+          </article>
+          <article>
+            <small>04</small>
+            <b>Saque Pix</b>
+            <p>Disponível, pendências e Pix de saída no mesmo lugar.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="checkout">
+        <div class="split">
+          <div class="copy">
+            <p class="kicker cyan">Checkout</p>
+            <h2>Páginas que convertem de verdade</h2>
+            <p>Checkout rápido, order bump, cupom e experiência pensada para o celular.</p>
+            <ul class="ticks">
+              <li>Link público em <code>/checkout/[slug]</code></li>
+              <li>Cupom e order bump no mesmo fluxo</li>
+              <li>Status claro para você e para o comprador</li>
+            </ul>
+          </div>
+          <div class="phone" id="checkout-phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="ck-hero"></div>
+              <div class="ck-body">
+                <img src="./logo.svg" alt="" class="ck-logo" />
+                <p class="ck-cat">Infoproduto</p>
+                <h3>Mentoria Escala Digital</h3>
+                <p class="ck-desc">Acesso imediato, comunidade e encontros ao vivo.</p>
+                <div class="ck-price">
+                  <strong>R$ 197,00</strong>
+                  <s>R$ 297,00</s>
+                </div>
+                <div class="ck-fields">
+                  <div class="field"><span>Nome completo</span><b id="type-name"></b></div>
+                  <div class="field"><span>E-mail</span><b id="type-email"></b></div>
+                </div>
+                <div class="bump" id="bump">
+                  <p>Order bump: Pack de templates</p>
+                  <small>Adicionar por R$ 47,00</small>
+                </div>
+                <div class="coupon-row">
+                  <div class="field slim"><b id="type-coupon"></b></div>
+                  <div class="chip" id="coupon-ok">KVANT10</div>
+                </div>
+                <div class="methods">
+                  <span class="on">Pix</span>
+                  <span>Cartão</span>
+                  <span>Boleto</span>
+                </div>
+                <div class="ck-total">
+                  <span>Total</span>
+                  <strong id="ck-total">R$ 197,00</strong>
+                </div>
+                <div class="ck-btn" id="ck-btn">Gerar Pix</div>
+                <div class="pix-sheet" id="pix-sheet">
+                  <p>Pague com Pix</p>
+                  <canvas id="qr" width="168" height="168"></canvas>
+                  <small>Aguardando</small>
+                </div>
+                <div class="paid-toast" id="paid-toast">Pix aprovado · venda ao vivo</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="pay">
+        <p class="kicker">Pix instantâneo</p>
+        <h2 class="center-title">Receba na hora, acompanhe ao vivo</h2>
+        <p class="center-sub">Pix, cartão em até 12x e boleto com status claro para você e para o comprador.</p>
+        <div class="pay-grid">
+          <article class="pay-card pix">
+            <p class="pay-kicker">01</p>
+            <h3>Pix</h3>
+            <p>QR Code e copia e cola. Aprovação na hora, com a venda entrando no painel.</p>
+            <div class="pay-meter"><i></i></div>
+            <strong>Instantâneo</strong>
+          </article>
+          <article class="pay-card card">
+            <p class="pay-kicker">02</p>
+            <h3>Cartão</h3>
+            <p>Até 12x, com o valor da parcela visível antes de pagar.</p>
+            <div class="mini-card">
+              <span>Kvant Pay</span>
+              <b>•••• •••• •••• 4412</b>
+            </div>
+            <strong>12x de R$ 16,41</strong>
+          </article>
+          <article class="pay-card boleto">
+            <p class="pay-kicker">03</p>
+            <h3>Boleto</h3>
+            <p>Pedido pendente até a compensação, com linha digitável no checkout.</p>
+            <div class="barcode"></div>
+            <strong>Pendente</strong>
+          </article>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="dash">
+        <div class="split reverse">
+          <div class="desktop" id="desktop">
+            <div class="desk-bar">
+              <i></i><i></i><i></i>
+              <span>Kvant · Dashboard</span>
+            </div>
+            <div class="desk-body">
+              <aside>
+                <img src="./logo.svg" alt="" />
+                <b>Kvant</b>
+                <nav>
+                  <span class="on">Dashboard</span>
+                  <span>Vendas</span>
+                  <span>Produtos</span>
+                  <span>Financeiro</span>
+                </nav>
+              </aside>
+              <main>
+                <p class="hello">Olá, Marina</p>
+                <h3>Seu painel</h3>
+                <div class="balance">
+                  <div>
+                    <small>Saldo disponível</small>
+                    <strong id="dash-balance">R$ 0,00</strong>
+                  </div>
+                  <div>
+                    <small>Saldo pendente</small>
+                    <b id="dash-pending">R$ 0,00</b>
+                  </div>
+                  <em>Saque</em>
+                </div>
+                <div class="periods">
+                  <span class="on">Hoje</span><span>7D</span><span>30D</span><span>Total</span>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-head"><b>Faturamento</b><small>Por hora</small></div>
+                  <svg id="chart" viewBox="0 0 640 180"></svg>
+                </div>
+                <div class="kpis">
+                  <div><small>Vendas aprovadas</small><b id="kpi-sales">0</b></div>
+                  <div><small>Conversão Pix</small><b id="kpi-conv">0%</b></div>
+                  <div><small>Ticket médio</small><b id="kpi-ticket">R$ 0,00</b></div>
+                  <div><small>Faturamento</small><b id="kpi-rev">R$ 0,00</b></div>
+                </div>
+                <div class="goal">
+                  <div class="goal-head"><b>Meta de faturamento</b><small>Próxima placa: R$ 10.000,00</small></div>
+                  <div class="goal-bar"><i id="goal-fill"></i></div>
+                </div>
+                <div class="live-sale" id="live-sale">
+                  <i></i>
+                  <div>
+                    <b>Mentoria Escala Digital</b>
+                    <small>Pix · agora</small>
+                  </div>
+                  <strong>R$ 177,30</strong>
+                </div>
+              </main>
+            </div>
+          </div>
+          <div class="copy">
+            <p class="kicker">Infoprodutos</p>
+            <h2>Catálogo, links e operação completa</h2>
+            <p>Cadastre produtos, compartilhe o checkout e acompanhe cada venda no painel.</p>
+            <div class="live-chip"><i></i> Ao vivo</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="finance">
+        <p class="kicker">Saques</p>
+        <h2 class="center-title">Saldo, pendências e Pix de saída</h2>
+        <p class="center-sub">Veja o disponível, o que ainda vai liberar e solicite saque quando quiser.</p>
+        <div class="fin-grid">
+          <article>
+            <small>Saldo disponível</small>
+            <strong class="em" id="fin-avail">R$ 0,00</strong>
+          </article>
+          <article>
+            <small>Saldo a liberar</small>
+            <strong id="fin-pend">R$ 0,00</strong>
+          </article>
+          <article>
+            <small>Total sacado</small>
+            <strong id="fin-out">R$ 0,00</strong>
+          </article>
+        </div>
+        <div class="withdraw" id="withdraw">
+          <h3>Solicitar saque via Pix</h3>
+          <div class="field"><span>Chave Pix</span><b id="type-pix"></b></div>
+          <div class="field"><span>Valor</span><b id="type-amount"></b></div>
+          <div class="ck-btn" id="wd-btn">Solicitar saque</div>
+          <div class="wd-ok" id="wd-ok">Saque solicitado · Pix de saída</div>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="devices">
+        <p class="kicker">Em qualquer tela</p>
+        <h2 class="center-title">Web, Android, iOS e Windows</h2>
+        <p class="center-sub">O painel acompanha a operação no computador e no celular, com a mesma dashboard.</p>
+        <div class="devices">
+          <div class="dev laptop">
+            <div class="dev-screen laptop-ui">
+              <div class="mini-top"><img src="./logo.svg" alt="" /><b>Kvant</b><em>Ao vivo</em></div>
+              <div class="mini-balance">
+                <small>Saldo disponível</small>
+                <strong>R$ 4.820,00</strong>
+              </div>
+              <div class="mini-row"><span>Vendas aprovadas</span><b>27</b></div>
+              <div class="mini-row"><span>Conversão Pix</span><b>78%</b></div>
+              <div class="mini-sale">Mentoria Escala Digital · Pix aprovado</div>
+            </div>
+            <p>Web e Windows</p>
+          </div>
+          <div class="dev phone-sm">
+            <div class="dev-screen phone-ui">
+              <img src="./logo.svg" alt="" />
+              <small>Notificação</small>
+              <b>Venda aprovada</b>
+              <span>Pix · R$ 197,00</span>
+              <div class="mini-sale">Mentoria Escala Digital</div>
+              <div class="mini-nav"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <p>Android e iOS</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="end">
+        <div class="end-wrap">
+          <img src="./logo.svg" alt="Kvant" />
+          <h2>KVANT</h2>
+          <p>Checkout, Pix e gestão em um só lugar.</p>
+          <div class="end-row">
+            <span>Checkout</span>
+            <span>Pix</span>
+            <span>Painel</span>
+            <span>Saque</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="caption" id="caption"></div>
+    </div>
+    <script src="./film.js"></script>
+  </body>
+</html>

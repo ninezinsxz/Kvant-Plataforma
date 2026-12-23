@@ -27,3 +27,6 @@ ios/DerivedData
 .idea
 .vscode
 coverage
+promo/out
+promo/node_modules
+promo/package-lock.json

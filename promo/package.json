@@ -1,0 +1,9 @@
+{
+  "name": "kvant-promo",
+  "private": true,
+  "type": "module",
+  "description": "Renderer do filme promocional da Kvant",
+  "devDependencies": {
+    "puppeteer-core": "^24.15.0"
+  }
+}
