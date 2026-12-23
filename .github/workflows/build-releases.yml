@@ -7,9 +7,8 @@ on:
         description: Runner macOS para o build iOS
         required: false
         type: choice
-        default: macos-14
+        default: macos-15
         options:
-          - macos-14
           - macos-15
           - macos-15-intel
           - macos-latest
@@ -108,7 +107,7 @@ jobs:
 
   build-ios:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'ios' }}
-    runs-on: ${{ inputs.ios_runner || 'macos-14' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
